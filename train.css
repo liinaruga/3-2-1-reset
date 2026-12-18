@@ -548,6 +548,145 @@
   line-height: 1.55;
 }
 
+/* ---------- Emoji memory ---------- */
+
+.game-bar strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.memory-lives {
+  font-size: 15px;
+  letter-spacing: 0.08em;
+}
+
+.memory-prompt {
+  min-height: 1.4em;
+  color: var(--muted-foreground);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.memory-prompt--good {
+  color: var(--primary);
+}
+
+.memory-prompt--bad {
+  color: #a33a25;
+}
+
+.memory-best {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-align: center;
+}
+
+.emoji-seq {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  min-height: 96px;
+  padding: 16px;
+  border-radius: 16px;
+  background-color: var(--secondary);
+  font-size: clamp(34px, 9vw, 44px);
+  line-height: 1.1;
+}
+
+.emoji-slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  min-height: 64px;
+}
+
+.emoji-slot {
+  display: grid;
+  place-items: center;
+  width: clamp(42px, 11vw, 52px);
+  aspect-ratio: 1;
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  background-color: var(--card);
+  color: var(--muted-foreground);
+  font-size: clamp(22px, 6vw, 28px);
+  line-height: 1;
+}
+
+.emoji-slot.is-filled {
+  border-style: solid;
+  border-color: var(--primary);
+  background-color: var(--secondary);
+  color: var(--foreground);
+}
+
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+.emoji-choice {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background-color: var(--card);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: clamp(24px, 6vw, 30px);
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, opacity 0.12s ease;
+}
+
+.emoji-choice:hover:not(:disabled) {
+  border-color: var(--primary);
+  background-color: var(--secondary);
+  transform: translateY(-2px);
+}
+
+.emoji-choice:focus-visible {
+  outline: none;
+  box-shadow: var(--ring-shadow);
+}
+
+.emoji-choice:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.emoji-choice.is-wrong {
+  border-color: #a33a25;
+  animation: emoji-shake 0.35s ease;
+}
+
+@keyframes emoji-shake {
+  20% {
+    transform: translateX(-6px);
+  }
+
+  40% {
+    transform: translateX(6px);
+  }
+
+  60% {
+    transform: translateX(-4px);
+  }
+
+  80% {
+    transform: translateX(4px);
+  }
+}
+
 /* ---------- Prompt challenges ---------- */
 
 .prompt-steps {
@@ -650,7 +789,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .workout-card,
-  .meter__fill {
+  .meter__fill,
+  .emoji-choice {
     transition: none;
+  }
+
+  .emoji-choice.is-wrong {
+    animation: none;
   }
 }

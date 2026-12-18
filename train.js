@@ -1,7 +1,8 @@
 /* =========================================================
    Reset-3-2-1 — Train page behaviour
-   Four small games and four checklist challenges.
-   No data is stored; everything resets when the dialog closes.
+   Five small games and four checklist challenges.
+   Only the Emoji memory best score is saved locally;
+   everything else resets when the dialog closes.
    ========================================================= */
 
 (() => {
@@ -100,6 +101,7 @@
       math: mountMath,
       stroop: mountStroop,
       oddone: mountOddone,
+      "emoji-memory": mountEmojiMemory,
       alphabet: mountPrompt,
       sevens: mountPrompt,
       "colour-hunt": mountPrompt,
@@ -607,6 +609,222 @@
 
     introScreen(
       `Each grid hides one symbol that is slightly different. Find it in ${TOTAL} grids as quickly as you can.`,
+      start
+    );
+  }
+
+  /* ---------- Emoji memory ---------- */
+
+  function mountEmojiMemory() {
+    const POOL = [
+      "🍎", "⭐", "🌙", "🚀", "🐱", "🌈", "🍕", "🎈", "🔔",
+      "🌵", "🍩", "🦋", "🎸", "🍀", "🐢", "🔥", "🍓", "🐙"
+    ];
+    const START_LEN = 4;
+    const MAX_LEN = 9;
+    const EXTRA = 4;
+    const LIVES = 3;
+    const BEST_KEY = "memchallenge-best";
+
+    let level = 1;
+    let score = 0;
+    let lives = LIVES;
+    let seq = [];
+    let options = [];
+    let picked = [];
+    let phase = "show";
+    let wrongTap = false;
+    let best = 0;
+
+    try {
+      best = parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0;
+    } catch (error) {
+      best = 0;
+    }
+
+    function shuffle(list) {
+      const copy = list.slice();
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function hearts() {
+      return Array.from({ length: LIVES }, (_, index) => (index < lives ? "❤️" : "🤍")).join("");
+    }
+
+    function hudHtml() {
+      return `
+        <div class="game-bar">
+          <span>Level <strong>${level}</strong></span>
+          <span>Score <strong>${score}</strong></span>
+          <span class="memory-lives" role="img" aria-label="${lives} of ${LIVES} lives left">${hearts()}</span>
+        </div>`;
+    }
+
+    function bestHtml() {
+      return best > 0 ? `<p class="memory-best">Best score: ${best}</p>` : "";
+    }
+
+    function focusSelector(selector) {
+      const target = body.querySelector(selector);
+      if (target) {
+        target.focus();
+      }
+    }
+
+    function focusFirstChoice() {
+      focusSelector(".emoji-choice:not(:disabled)");
+    }
+
+    function saveBest() {
+      if (score > best) {
+        best = score;
+        try {
+          localStorage.setItem(BEST_KEY, String(best));
+        } catch (error) {
+          /* Storage can be unavailable, for example in private mode. */
+        }
+      }
+    }
+
+    function start() {
+      level = 1;
+      score = 0;
+      lives = LIVES;
+      newRound();
+    }
+
+    function newRound() {
+      const length = Math.min(START_LEN + level - 1, MAX_LEN);
+      const picks = shuffle(POOL).slice(0, length + EXTRA);
+      seq = picks.slice(0, length);
+      options = shuffle(picks);
+      picked = [];
+      phase = "show";
+      wrongTap = false;
+      render();
+      focusSelector("[data-act='start']");
+    }
+
+    function finish() {
+      saveBest();
+      phase = "over";
+      const title = score > 0 ? `${score} points` : "Good warm-up";
+      const detail =
+        `You reached level ${level}. The last sequence was ${seq.join(" ")}.` +
+        (best > 0 ? ` Best score: ${best}.` : "");
+      resultScreen(title, detail, start);
+    }
+
+    function choose(index) {
+      if (phase !== "recall") {
+        return;
+      }
+
+      const emoji = options[index];
+      if (emoji === seq[picked.length]) {
+        picked.push(emoji);
+        wrongTap = false;
+        if (picked.length === seq.length) {
+          score += seq.length * 10;
+          saveBest();
+          phase = "won";
+          render();
+          focusSelector("[data-act='next']");
+        } else {
+          render();
+          focusFirstChoice();
+        }
+        return;
+      }
+
+      lives -= 1;
+      if (lives <= 0) {
+        finish();
+        return;
+      }
+
+      wrongTap = true;
+      render();
+      const wrongButton = body.querySelector(`.emoji-choice[data-index="${index}"]`);
+      if (wrongButton) {
+        wrongButton.classList.add("is-wrong");
+        later(() => wrongButton.classList.remove("is-wrong"), 400);
+        wrongButton.focus();
+      }
+    }
+
+    function render() {
+      if (phase === "show") {
+        body.innerHTML = `
+          <div class="game-shell">
+            ${hudHtml()}
+            <p class="memory-prompt" role="status">Remember this sequence:</p>
+            <div class="emoji-seq" aria-label="Sequence to remember">
+              ${seq.map((emoji) => `<span>${emoji}</span>`).join("")}
+            </div>
+            <button class="btn" type="button" data-act="start">Start challenge</button>
+            ${bestHtml()}
+          </div>`;
+
+        body.querySelector("[data-act='start']").addEventListener("click", () => {
+          phase = "recall";
+          wrongTap = false;
+          render();
+          focusFirstChoice();
+        });
+        return;
+      }
+
+      if (phase === "recall") {
+        const slots = seq.map((_, index) => {
+          const value = picked[index];
+          return `<span class="emoji-slot${value ? " is-filled" : ""}">${value || "?"}</span>`;
+        }).join("");
+        const choices = options.map((emoji, index) => {
+          const used = picked.includes(emoji);
+          return `<button class="emoji-choice" type="button" data-index="${index}" aria-label="${emoji}"${used ? " disabled" : ""}>${emoji}</button>`;
+        }).join("");
+
+        body.innerHTML = `
+          <div class="game-shell">
+            ${hudHtml()}
+            <p class="memory-prompt${wrongTap ? " memory-prompt--bad" : ""}" role="status" aria-live="polite">${wrongTap ? "Not that one. Try again" : "Now tap them in the same order"}</p>
+            <div class="emoji-slots" aria-label="Your sequence, ${picked.length} of ${seq.length} filled">${slots}</div>
+            <div class="emoji-grid">${choices}</div>
+            ${bestHtml()}
+          </div>`;
+
+        body.querySelectorAll(".emoji-choice").forEach((button) => {
+          button.addEventListener("click", () => choose(Number(button.dataset.index)));
+        });
+        return;
+      }
+
+      if (phase === "won") {
+        body.innerHTML = `
+          <div class="game-shell">
+            ${hudHtml()}
+            <p class="memory-prompt memory-prompt--good" role="status" aria-live="polite">Correct! +${seq.length * 10} points</p>
+            <div class="emoji-slots" aria-label="Completed sequence">
+              ${seq.map((emoji) => `<span class="emoji-slot is-filled">${emoji}</span>`).join("")}
+            </div>
+            <button class="btn" type="button" data-act="next">Next level</button>
+            ${bestHtml()}
+          </div>`;
+
+        body.querySelector("[data-act='next']").addEventListener("click", () => {
+          level += 1;
+          newRound();
+        });
+      }
+    }
+
+    introScreen(
+      `Watch a short sequence of emojis, then tap them back in the same order. Each level adds one more emoji, and you have ${LIVES} lives.`,
       start
     );
   }
